@@ -183,9 +183,10 @@ select_fastest_relay() {
 
   echo "[...] testing relay latency through $test_proxy..."
 
-  local result nodes current best_node best_delay encoded_group encoded_test_proxy payload delay proxies_result dialer_proxy
+  local result nodes current best_node best_delay encoded_group encoded_test_proxy payload delay proxies_result dialer_proxy limiter_mode
   encoded_group=$(printf '%s' "$group" | jq -sRr @uri)
   encoded_test_proxy=$(printf '%s' "$test_proxy" | jq -sRr @uri)
+  limiter_mode=0
 
   if ! proxies_result=$(curl -s --noproxy '*' --max-time "$api_timeout" "$api/proxies"); then
     echo "error: cannot read mihomo API: $api" >&2
@@ -211,11 +212,16 @@ select_fastest_relay() {
   fi
 
   dialer_proxy=$(echo "$proxies_result" | jq -r --arg name "$test_proxy" '.proxies[$name]["dialer-proxy"] // empty')
-  if [ "$dialer_proxy" != "$group" ]; then
+  if [ -z "$dialer_proxy" ]; then
+    limiter_mode=1
+    timeout="${SELECT_FASTEST_RELAY_TIMEOUT:-8000}"
+    api_timeout="${SELECT_FASTEST_RELAY_API_TIMEOUT:-12}"
+    echo "[...] limiter mode: $test_proxy has no dialer-proxy (local SOCKS); measuring full chain via $group"
+  elif [ "$dialer_proxy" != "$group" ]; then
     echo "error: $test_proxy dialer-proxy mismatch" >&2
     echo "  expected: $group" >&2
     echo "  actual: ${dialer_proxy:-empty}" >&2
-    echo "hint: full-chain latency requires the test proxy to use the selected relay group as dialer-proxy" >&2
+    echo "hint: full-chain latency requires dialer-proxy=$group, or a local limiter with empty dialer-proxy" >&2
     _select_fastest_relay_print_hints "$proxies_result"
     return 1
   fi

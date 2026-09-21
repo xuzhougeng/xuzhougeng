@@ -22,9 +22,9 @@ const state = {
     enabled: true,
     listen: "127.0.0.1:1994",
     via: "127.0.0.1:1991",
-    maxConcurrent: 4,
-    dialIntervalMs: 200,
-    queueWaitS: 45
+    maxConcurrent: 8,
+    dialIntervalMs: 250,
+    queueWaitS: 8
   }
 };
 
@@ -690,9 +690,9 @@ function handleLoadExample() {
   refs.targetPassword.value = "pass";
   refs.dialerProxy.value = "relay-group";
   if (refs.limiterEnabled) refs.limiterEnabled.checked = true;
-  if (refs.limiterMax) refs.limiterMax.value = "4";
-  if (refs.limiterInterval) refs.limiterInterval.value = "200";
-  if (refs.limiterQueueWait) refs.limiterQueueWait.value = "45";
+  if (refs.limiterMax) refs.limiterMax.value = "8";
+  if (refs.limiterInterval) refs.limiterInterval.value = "250";
+  if (refs.limiterQueueWait) refs.limiterQueueWait.value = "8";
   if (refs.limiterListen) refs.limiterListen.value = "127.0.0.1:1994";
 
   updateTargetFromInputs();

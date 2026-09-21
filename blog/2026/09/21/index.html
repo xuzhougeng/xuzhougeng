@@ -323,7 +323,7 @@
             <h2>怎么用</h2>
             <ol>
                 <li>打开工具，粘贴中转节点，填家宽 SOCKS5。</li>
-                <li>保持「启用限流」，同时最多建议 <code>4</code>，新建间隔 <code>200</code> ms。</li>
+                <li>保持「启用限流」，同时最多建议 <code>8</code>，新建间隔 <code>250</code> ms。</li>
                 <li>点 <strong>生成配置</strong>，再点 <strong>下载配套文件</strong>。浏览器会依次下载 <code>ai.yaml</code>、<code>socks-limiter.json</code>、<code>start-ai.sh</code>、<code>socks-limiter.py</code>。</li>
                 <li>四个文件放到同一目录：</li>
             </ol>
@@ -353,18 +353,18 @@ export https_proxy=http://127.0.0.1:1990</code></pre>
                 <tbody>
                     <tr>
                         <td><code>max_concurrent</code></td>
-                        <td>4</td>
-                        <td>同时打到家宽的 TCP 条数</td>
+                        <td>8</td>
+                        <td>同时打到家宽的 TCP 条数（太小会把 Clash 握手拖超时，表现为 API disconnected）</td>
                     </tr>
                     <tr>
                         <td><code>dial_interval_ms</code></td>
-                        <td>200</td>
+                        <td>250</td>
                         <td>两条新建之间的间隔</td>
                     </tr>
                     <tr>
                         <td><code>queue_wait_s</code></td>
-                        <td>45</td>
-                        <td>排队超过这个时间就失败，避免 Claude 一直挂着</td>
+                        <td>8</td>
+                        <td>排队超过这个时间就失败，必须短于 Clash 拨号超时</td>
                     </tr>
                     <tr>
                         <td><code>listen</code></td>

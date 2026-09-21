@@ -15,6 +15,7 @@ import os
 import signal
 import socket
 import time
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
@@ -41,9 +42,10 @@ class Config:
     upstream: str
     username: str
     password: str
-    max_concurrent: int = 4
-    dial_interval_ms: int = 200
-    queue_wait_s: float = 45.0
+    max_concurrent: int = 8
+    max_inflight_dials: int = 1
+    dial_interval_ms: int = 250
+    queue_wait_s: float = 8.0
     handshake_timeout_s: float = 20.0
 
     @property
@@ -65,8 +67,15 @@ def _split_host_port(value: str) -> Tuple[str, int]:
 
 
 class DialLimiter:
-    def __init__(self, max_concurrent: int, interval_s: float, queue_wait_s: float):
+    def __init__(
+        self,
+        max_concurrent: int,
+        interval_s: float,
+        queue_wait_s: float,
+        max_inflight_dials: int = 1,
+    ):
         self._sem = asyncio.Semaphore(max_concurrent)
+        self._inflight = asyncio.Semaphore(max(1, max_inflight_dials))
         self._interval_s = interval_s
         self._queue_wait_s = queue_wait_s
         self._dial_lock = asyncio.Lock()
@@ -74,24 +83,38 @@ class DialLimiter:
         self.waiting = 0
         self.active = 0
 
-    async def acquire(self) -> None:
+    async def acquire(self, writer: Optional[asyncio.StreamWriter] = None) -> None:
         self.waiting += 1
         try:
-            await asyncio.wait_for(self._sem.acquire(), timeout=self._queue_wait_s)
-        except asyncio.TimeoutError:
-            raise TimeoutError(
-                f"queue wait {self._queue_wait_s:.0f}s exceeded "
-                f"(active={self.active} waiting={self.waiting})"
-            )
+            deadline = time.monotonic() + self._queue_wait_s
+            while True:
+                if writer is not None and writer.is_closing():
+                    raise ConnectionError("client gone while queued")
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(
+                        f"queue wait {self._queue_wait_s:.0f}s exceeded "
+                        f"(active={self.active} waiting={self.waiting})"
+                    )
+                try:
+                    await asyncio.wait_for(self._sem.acquire(), timeout=min(0.2, remaining))
+                    break
+                except asyncio.TimeoutError:
+                    continue
         finally:
             self.waiting -= 1
         self.active += 1
-        async with self._dial_lock:
-            now = time.monotonic()
-            gap = self._last_dial + self._interval_s - now
-            if gap > 0:
-                await asyncio.sleep(gap)
-            self._last_dial = time.monotonic()
+
+    @asynccontextmanager
+    async def pace_dial(self):
+        async with self._inflight:
+            async with self._dial_lock:
+                now = time.monotonic()
+                gap = self._last_dial + self._interval_s - now
+                if gap > 0:
+                    await asyncio.sleep(gap)
+                self._last_dial = time.monotonic()
+            yield
 
     def release(self) -> None:
         if self.active > 0:
@@ -229,6 +252,7 @@ class Server:
             cfg.max_concurrent,
             cfg.dial_interval_ms / 1000.0,
             cfg.queue_wait_s,
+            cfg.max_inflight_dials,
         )
 
     async def handle(
@@ -263,13 +287,14 @@ class Server:
                 self.limiter.waiting,
             )
             t0 = time.monotonic()
-            await self.limiter.acquire()
+            await self.limiter.acquire(writer)
             got_slot = True
             queued = time.monotonic() - t0
             if queued > 0.05:
                 log.info("dequeued dest=%s waited=%.2fs active=%s", dest, queued, self.limiter.active)
 
-            up_r, up_w = await self._dial_upstream(dest_host, dest_port)
+            async with self.limiter.pace_dial():
+                up_r, up_w = await self._dial_upstream(dest_host, dest_port)
             writer.write(socks_reply(REP_OK))
             await writer.drain()
             log.info("spliced dest=%s active=%s", dest, self.limiter.active)
@@ -333,9 +358,10 @@ def load_config(path: str) -> Config:
         upstream=data["upstream"],
         username=data["username"],
         password=data["password"],
-        max_concurrent=int(data.get("max_concurrent", 4)),
-        dial_interval_ms=int(data.get("dial_interval_ms", 200)),
-        queue_wait_s=float(data.get("queue_wait_s", 45)),
+        max_concurrent=int(data.get("max_concurrent", 8)),
+        max_inflight_dials=int(data.get("max_inflight_dials", 1)),
+        dial_interval_ms=int(data.get("dial_interval_ms", 250)),
+        queue_wait_s=float(data.get("queue_wait_s", 8)),
         handshake_timeout_s=float(data.get("handshake_timeout_s", 20)),
     )
 
@@ -345,11 +371,12 @@ async def main_async(cfg: Config) -> None:
     host, port = cfg.listen_host_port
     srv = await asyncio.start_server(server.handle, host, port)
     log.info(
-        "listen %s via %s -> %s max=%s interval=%sms queue_wait=%ss",
+        "listen %s via %s -> %s max=%s inflight=%s interval=%sms queue_wait=%ss",
         cfg.listen,
         cfg.via,
         cfg.upstream,
         cfg.max_concurrent,
+        cfg.max_inflight_dials,
         cfg.dial_interval_ms,
         cfg.queue_wait_s,
     )

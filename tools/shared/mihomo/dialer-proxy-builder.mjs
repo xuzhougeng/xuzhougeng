@@ -155,9 +155,9 @@ export function normalizeLimiterOptions(input = {}) {
     via: `${via.host}:${via.port}`,
     viaHost: via.host,
     viaPort: via.port,
-    maxConcurrent: Math.max(1, Number(source.maxConcurrent ?? source.max_concurrent ?? 4) || 4),
-    dialIntervalMs: Math.max(0, Number(source.dialIntervalMs ?? source.dial_interval_ms ?? 200) || 0),
-    queueWaitS: Math.max(1, Number(source.queueWaitS ?? source.queue_wait_s ?? 45) || 45),
+    maxConcurrent: Math.max(1, Number(source.maxConcurrent ?? source.max_concurrent ?? 8) || 8),
+    dialIntervalMs: Math.max(0, Number(source.dialIntervalMs ?? source.dial_interval_ms ?? 250) || 0),
+    queueWaitS: Math.max(1, Number(source.queueWaitS ?? source.queue_wait_s ?? 8) || 8),
     handshakeTimeoutS: Math.max(1, Number(source.handshakeTimeoutS ?? source.handshake_timeout_s ?? 20) || 20),
   };
 }
@@ -220,6 +220,7 @@ export function buildLimiterSidecarFiles({ targetProxy, limiter, yamlName = "ai.
     username,
     password,
     max_concurrent: options.maxConcurrent,
+    max_inflight_dials: 1,
     dial_interval_ms: options.dialIntervalMs,
     queue_wait_s: options.queueWaitS,
     handshake_timeout_s: options.handshakeTimeoutS,

@@ -62,7 +62,7 @@ Clash 配置里还会多几条保护规则：
 ## 怎么用
 
 1. 打开工具，粘贴中转节点，填家宽 SOCKS5。
-2. 保持「启用限流」，同时最多建议 `4`，新建间隔 `200` ms。
+2. 保持「启用限流」，同时最多建议 `8`，新建间隔 `250` ms。
 3. 点 **生成配置**，再点 **下载配套文件**。浏览器会依次下载 `ai.yaml`、`socks-limiter.json`、`start-ai.sh`、`socks-limiter.py`。
 4. 四个文件放到同一目录：
 
@@ -83,9 +83,9 @@ Claude / Codex / Gemini 继续走 `127.0.0.1:1990`，和 1 月那篇一样。多
 
 | 字段 | 默认 | 含义 |
 |------|------|------|
-| `max_concurrent` | 4 | 同时打到家宽的 TCP 条数 |
-| `dial_interval_ms` | 200 | 两条新建之间的间隔 |
-| `queue_wait_s` | 45 | 排队超过这个时间就失败，避免 Claude 一直挂着 |
+| `max_concurrent` | 8 | 同时打到家宽的 TCP 条数（太小会把 Clash 握手拖超时，表现为 API disconnected） |
+| `dial_interval_ms` | 250 | 两条新建之间的间隔 |
+| `queue_wait_s` | 8 | 排队超过这个时间就失败，必须短于 Clash 拨号超时 |
 | `listen` | 127.0.0.1:1994 | Clash 连这里 |
 | `via` | 127.0.0.1:1991 | 经 mihomo SOCKS 走第一跳 |
 | `upstream` | 家宽 host:port | 真正的住宅 SOCKS5 |
