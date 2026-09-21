@@ -2,6 +2,8 @@
 
 本工具借助 [mihomo](https://github.com/MetaCubeX/mihomo/releases) 的 dialer-proxy 功能，通过中转节点连接固定的美国家庭带宽，用于稳定访问 AI 服务（Gemini、Codex、Claude 等）。
 
+> 2026-09-21 更新：Claude Code 容易把家宽 SOCKS5 打满、流式中途断连。生成器已默认加上本机限流，见 [Dialer-Proxy 更新：给美国家宽加上本机限流](/blog/2026/09/21/)。
+
 ## 准备工作
 
 你需要准备两样东西：

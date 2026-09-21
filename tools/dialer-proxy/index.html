@@ -13,23 +13,24 @@
         <p class="eyebrow">Dialer-Proxy Generator</p>
         <h1>双跳代理规则生成器</h1>
         <p class="lede">
-          配置中转代理和目标代理，自动生成带 dialer-proxy 的 Clash 配置。适用于需要通过中转服务器访问目标代理的场景。
+          配置中转代理和美国家宽 SOCKS5，生成 mihomo 双跳配置。默认加上本机限流：Claude 的并发连接在本地排队，再打到家宽，避免 <code>Connection lost mid-response</code>。
         </p>
         <div class="hero__actions">
           <button id="generateYamlBtn" class="btn btn-primary">生成配置</button>
           <button id="loadExampleBtn" class="btn btn-ghost">加载案例</button>
-          <button id="downloadYamlBtn" class="btn btn-ghost">下载文件</button>
+          <button id="downloadYamlBtn" class="btn btn-ghost">下载 YAML</button>
+          <button id="downloadBundleBtn" class="btn btn-ghost">下载配套文件</button>
           <button id="themeToggle" class="btn btn-ghost">切换明/暗</button>
         </div>
-        <p class="tiny">只在浏览器本地处理，不会上传到服务器。可直接点击"生成配置"查看示例。</p>
+        <p class="tiny">只在浏览器本地处理，不会上传到服务器。用法见 <a href="/blog/2026/09/21/">2026-09-21 教程</a>。可直接点击「生成配置」查看示例。</p>
       </div>
       <div class="hero__panel">
         <div class="hero__panel__inner">
           <p class="panel-label">使用说明</p>
           <ul>
-            <li>左侧粘贴中转代理的 YAML 配置（第一跳）</li>
-            <li>右侧手动填写目标 SOCKS5 代理信息（第二跳）</li>
-            <li>生成的配置会自动添加 dialer-proxy 字段</li>
+            <li>左侧粘贴中转代理 YAML（第一跳，出墙）</li>
+            <li>右侧填写美国家宽 SOCKS5（第二跳，出口 IP）</li>
+            <li>默认启用本机限流：Clash 连 127.0.0.1:1994，家宽凭证写进 socks-limiter.json</li>
           </ul>
         </div>
       </div>
@@ -86,9 +87,38 @@
         <div style="margin-top: 16px;">
           <label>中转代理/组名称
             <input id="dialerProxy" type="text" placeholder="relay-group" value="relay-group">
-            <small class="hint" style="margin-top: 4px;">dialer-proxy 字段的值，指定通过哪个代理/组连接</small>
+            <small class="hint" style="margin-top: 4px;">未启用限流时写入目标节点的 dialer-proxy；启用限流后由限流器经 :1991 走该组</small>
           </label>
         </div>
+      </section>
+
+      <section class="card span-2">
+        <div class="card__header">
+          <div>
+            <p class="eyebrow">家宽保护</p>
+            <h2>本机限流（推荐）</h2>
+            <p class="subtle">Clash 没有出站排队。限流器把同时打到家宽的 TCP 限制住，多出来的连接在本地等，而不是把家宽打成 connection refused。</p>
+          </div>
+          <label class="toggle">
+            <input id="limiterEnabled" type="checkbox" checked>
+            <span>启用限流</span>
+          </label>
+        </div>
+        <div class="form-grid" id="limiterFields">
+          <label>同时最多（条）
+            <input id="limiterMax" type="number" min="1" max="32" value="4">
+          </label>
+          <label>新建间隔（毫秒）
+            <input id="limiterInterval" type="number" min="0" max="5000" value="200">
+          </label>
+          <label>排队超时（秒）
+            <input id="limiterQueueWait" type="number" min="5" max="300" value="45">
+          </label>
+          <label>本机监听
+            <input id="limiterListen" type="text" value="127.0.0.1:1994">
+          </label>
+        </div>
+        <p class="hint" style="margin-top: 12px;">生成后请用「下载配套文件」拿到 <code>socks-limiter.py</code>、<code>socks-limiter.json</code>、<code>start-ai.sh</code>，和 YAML 放在同一目录后执行 <code>bash start-ai.sh</code>。</p>
       </section>
 
       <section class="card span-2">

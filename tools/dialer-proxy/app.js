@@ -1,5 +1,8 @@
 import { normalizeYamlProxiesInput, parseYamlProxies } from "../shared/mihomo/relay-parser.mjs";
-import { buildDialerProxyConfig } from "../shared/mihomo/dialer-proxy-builder.mjs";
+import {
+  buildDialerProxyConfig,
+  buildLimiterSidecarFiles,
+} from "../shared/mihomo/dialer-proxy-builder.mjs";
 
 const yaml = globalThis.jsyaml;
 
@@ -14,6 +17,14 @@ const state = {
     username: "",
     password: "",
     dialerProxy: "relay-group"
+  },
+  limiter: {
+    enabled: true,
+    listen: "127.0.0.1:1994",
+    via: "127.0.0.1:1991",
+    maxConcurrent: 4,
+    dialIntervalMs: 200,
+    queueWaitS: 45
   }
 };
 
@@ -33,6 +44,13 @@ const refs = {
   generateYamlBtn: document.getElementById("generateYamlBtn"),
   loadExampleBtn: document.getElementById("loadExampleBtn"),
   downloadYamlBtn: document.getElementById("downloadYamlBtn"),
+  downloadBundleBtn: document.getElementById("downloadBundleBtn"),
+  limiterEnabled: document.getElementById("limiterEnabled"),
+  limiterMax: document.getElementById("limiterMax"),
+  limiterInterval: document.getElementById("limiterInterval"),
+  limiterQueueWait: document.getElementById("limiterQueueWait"),
+  limiterListen: document.getElementById("limiterListen"),
+  limiterFields: document.getElementById("limiterFields"),
   yamlOutput: document.getElementById("yamlOutput"),
   copyYamlBtn: document.getElementById("copyYamlBtn"),
   themeToggle: document.getElementById("themeToggle"),
@@ -302,15 +320,11 @@ function serializeConfig(config) {
 
 function buildYamlWithRawRelayBlocks(config, relayYamlBlocks) {
   const targetProxy = config.proxies.at(-1);
-  const sections = [
-    `port: ${serializeYamlScalar(config.port)}`,
-    `socks-port: ${serializeYamlScalar(config["socks-port"])}`,
-    `allow-lan: ${serializeYamlScalar(config["allow-lan"])}`,
-    `mode: ${serializeYamlScalar(config.mode)}`,
-    `log-level: ${serializeYamlScalar(config["log-level"])}`,
-    `external-controller: ${serializeYamlScalar(config["external-controller"])}`,
-    "proxies:",
-  ];
+  const skip = new Set(["proxies", "proxy-groups", "rules"]);
+  const sections = Object.entries(config)
+    .filter(([key]) => !skip.has(key))
+    .map(([key, value]) => serializeYamlKeyValue(key, value, "", false));
+  sections.push("proxies:");
 
   if (relayYamlBlocks.length) {
     sections.push(relayYamlBlocks.join("\n\n"));
@@ -376,6 +390,20 @@ function renderRelayProxies() {
     });
 }
 
+function updateLimiterFieldsEnabled() {
+  const on = Boolean(refs.limiterEnabled?.checked);
+  [
+    refs.limiterMax,
+    refs.limiterInterval,
+    refs.limiterQueueWait,
+    refs.limiterListen
+  ].forEach(input => {
+    if (input) {
+      input.disabled = !on;
+    }
+  });
+}
+
 function updateTargetFromInputs() {
   state.targetProxy.name = refs.targetName.value.trim() || "target-socks5";
   state.targetProxy.type = refs.targetType.value;
@@ -384,6 +412,12 @@ function updateTargetFromInputs() {
   state.targetProxy.username = refs.targetUsername.value.trim();
   state.targetProxy.password = refs.targetPassword.value.trim();
   state.targetProxy.dialerProxy = refs.dialerProxy.value.trim() || "relay-group";
+  state.limiter.enabled = Boolean(refs.limiterEnabled?.checked);
+  state.limiter.maxConcurrent = Number(refs.limiterMax?.value || 4);
+  state.limiter.dialIntervalMs = Number(refs.limiterInterval?.value || 200);
+  state.limiter.queueWaitS = Number(refs.limiterQueueWait?.value || 45);
+  state.limiter.listen = refs.limiterListen?.value.trim() || "127.0.0.1:1994";
+  updateLimiterFieldsEnabled();
   invalidateGeneratedOutput();
 }
 
@@ -400,6 +434,7 @@ function buildFullYaml(relayState) {
       password: state.targetProxy.password,
       "dialer-proxy": state.targetProxy.dialerProxy,
     },
+    limiter: state.limiter,
   });
 
   if (!yaml?.load) {
@@ -554,6 +589,20 @@ function fallbackCopy(text) {
   document.body.removeChild(textarea);
 }
 
+function triggerDownload(text, filename, mime = "text/plain") {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 function handleDownload() {
   updateTargetFromInputs();
   let text = refs.yamlOutput.value;
@@ -574,13 +623,58 @@ function handleDownload() {
     }
   }
 
-  const blob = new Blob([text], { type: "text/yaml" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "dialer-proxy-config.yaml";
-  a.click();
-  URL.revokeObjectURL(url);
+  triggerDownload(text, "ai.yaml", "text/yaml");
+}
+
+async function handleDownloadBundle() {
+  updateTargetFromInputs();
+  if (!state.limiter.enabled) {
+    handleDownload();
+    return;
+  }
+
+  let yamlText = refs.yamlOutput.value;
+  try {
+    const relayState = resolveRelayInputState(refs.relayInput.value);
+    state.relayProxies = relayState.relayProxies;
+    state.relayProxyObjects = relayState.relayProxyObjects;
+    renderRelayProxies();
+    if (!yamlText) {
+      yamlText = buildFullYaml(relayState);
+      refs.yamlOutput.value = yamlText;
+    }
+  } catch (error) {
+    refs.relaySummary.textContent = error.message;
+    return;
+  }
+
+  const sidecar = buildLimiterSidecarFiles({
+    targetProxy: {
+      server: state.targetProxy.server || "target.example.com",
+      port: state.targetProxy.port || "1080",
+      username: state.targetProxy.username,
+      password: state.targetProxy.password,
+    },
+    limiter: state.limiter,
+  });
+
+  triggerDownload(yamlText, "ai.yaml", "text/yaml");
+  await sleep(180);
+  triggerDownload(sidecar.jsonText, "socks-limiter.json", "application/json");
+  await sleep(180);
+  triggerDownload(sidecar.startScript, "start-ai.sh", "text/x-shellscript");
+  try {
+    const response = await fetch(new URL("./socks-limiter.py", import.meta.url));
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const py = await response.text();
+    await sleep(180);
+    triggerDownload(py, "socks-limiter.py", "text/x-python");
+  } catch (error) {
+    console.error("socks-limiter.py download failed:", error);
+    alert("YAML / json / start-ai.sh 已下载。请再保存同目录下的 socks-limiter.py（本页旁边的静态文件）。");
+  }
 }
 
 function handleLoadExample() {
@@ -595,6 +689,11 @@ function handleLoadExample() {
   refs.targetUsername.value = "user";
   refs.targetPassword.value = "pass";
   refs.dialerProxy.value = "relay-group";
+  if (refs.limiterEnabled) refs.limiterEnabled.checked = true;
+  if (refs.limiterMax) refs.limiterMax.value = "4";
+  if (refs.limiterInterval) refs.limiterInterval.value = "200";
+  if (refs.limiterQueueWait) refs.limiterQueueWait.value = "45";
+  if (refs.limiterListen) refs.limiterListen.value = "127.0.0.1:1994";
 
   updateTargetFromInputs();
   invalidateGeneratedOutput();
@@ -610,6 +709,7 @@ function bindEvents() {
   refs.loadExampleBtn.addEventListener("click", handleLoadExample);
   refs.copyYamlBtn.addEventListener("click", handleCopyYaml);
   refs.downloadYamlBtn.addEventListener("click", handleDownload);
+  refs.downloadBundleBtn?.addEventListener("click", handleDownloadBundle);
   refs.relayInput.addEventListener("input", () => {
     state.relayProxies = [];
     state.relayProxyObjects = [];
@@ -625,7 +725,12 @@ function bindEvents() {
     refs.targetPort,
     refs.targetUsername,
     refs.targetPassword,
-    refs.dialerProxy
+    refs.dialerProxy,
+    refs.limiterEnabled,
+    refs.limiterMax,
+    refs.limiterInterval,
+    refs.limiterQueueWait,
+    refs.limiterListen
   ].forEach(input => {
     if (input) {
       input.addEventListener("input", updateTargetFromInputs);
@@ -641,6 +746,7 @@ function bindEvents() {
 
 function init() {
   setTheme(getPreferredTheme());
+  updateLimiterFieldsEnabled();
   renderRelayProxies();
   bindEvents();
 }
