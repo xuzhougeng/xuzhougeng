@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>如何配置一个能够访问国外AI的网络环境 - Geektastic!</title>
+    <meta name="description" content="以 Linux 命令行为例，介绍 PandaCore 的下载、登录与启动，配置 HTTP 和 SOCKS5 代理，并说明 TUN 模式的适用场景和启动方法。">
+    <link rel="canonical" href="https://xuzhougeng.top/blog/2026/10/19/">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Roboto Mono', monospace;
+            line-height: 1.8;
+            color: #00ff00;
+            background: #1a1a1a;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #222;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.4), 0 0 50px rgba(0, 255, 0, 0.2);
+            overflow: hidden;
+            border: 1px solid #00ff00;
+        }
+
+        header {
+            background: #000;
+            color: #00ff00;
+            padding: 30px 20px;
+            text-align: center;
+            border-bottom: 2px solid #00ff00;
+            box-shadow: inset 0 0 10px rgba(0, 255, 0, 0.5);
+            position: relative;
+        }
+
+        header::before {
+            content: ">>>";
+            position: absolute;
+            left: 20px;
+            top: 30px;
+            font-weight: 700;
+            text-shadow: 0 0 5px #00ff00;
+        }
+
+        h1 {
+            font-size: 2em;
+            text-shadow: 0 0 10px #00ff00, 0 0 20px #00ff00;
+            margin: 0;
+            color: #00ffff;
+        }
+
+        .date {
+            color: #aaa;
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+
+        .date::before {
+            content: "// ";
+        }
+
+        .content {
+            padding: 40px;
+            color: #eee;
+            overflow-wrap: anywhere;
+        }
+
+        img {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            margin: 20px auto;
+            border: 1px solid #333;
+            border-radius: 4px;
+        }
+
+        h2 {
+            color: #00ffff;
+            font-size: 1.5em;
+            margin: 30px 0 15px 0;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #333;
+            text-shadow: 0 0 5px #00ffff;
+        }
+
+        h3 {
+            color: #00ff00;
+            font-size: 1.2em;
+            margin: 25px 0 10px 0;
+        }
+
+        p {
+            margin: 15px 0;
+            line-height: 1.8;
+        }
+
+        ul,
+        ol {
+            margin: 15px 0;
+            padding-left: 25px;
+        }
+
+        li {
+            margin: 8px 0;
+        }
+
+        a {
+            color: #00ff00;
+            text-decoration: none;
+            border-bottom: 1px dashed #00ff00;
+            transition: all 0.3s;
+        }
+
+        a:hover {
+            color: #00ffff;
+            border-bottom-color: #00ffff;
+            text-shadow: 0 0 5px #00ffff;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            display: block;
+            overflow-x: auto;
+        }
+
+        table th,
+        table td {
+            border: 1px solid #00ff00;
+            padding: 10px 12px;
+            text-align: left;
+            color: #eee;
+        }
+
+        table th {
+            background: #000;
+            color: #00ffff;
+        }
+
+        table tr:nth-child(even) td {
+            background: #1b1b1b;
+        }
+
+        code {
+            color: #00ff00;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.95em;
+        }
+
+        blockquote {
+            margin: 20px 0;
+            padding: 12px 20px;
+            border-left: 3px solid #00ff00;
+            background: #1b1b1b;
+            color: #aaa;
+        }
+
+        blockquote p {
+            margin: 0;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 20px 0;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: #00ff00;
+            color: #1a1a1a;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.75em;
+            font-weight: 700;
+            transition: all 0.3s;
+            opacity: 0;
+        }
+
+        .code-block:hover .copy-btn,
+        .copy-btn:focus-visible {
+            opacity: 1;
+        }
+
+        .copy-btn:hover {
+            background: #1a1a1a;
+            color: #00ff00;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.8);
+        }
+
+        .copy-btn.copied {
+            background: #00ffff;
+            color: #1a1a1a;
+        }
+
+        pre {
+            padding-top: 35px;
+            margin: 0;
+            background: #000;
+            padding: 35px 20px 20px 20px;
+            border-radius: 4px;
+            border: 1px solid #00ff00;
+            overflow-x: auto;
+            overflow-wrap: normal;
+            color: #eee;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 40px;
+            padding: 12px 24px;
+            background: #000;
+            color: #00ff00;
+            text-decoration: none;
+            border: 1px solid #00ff00;
+            border-radius: 4px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+        }
+
+        .back-link:hover {
+            background: #00ff00;
+            color: #1a1a1a;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.8);
+            transform: translateY(-2px);
+        }
+
+        footer {
+            padding: 20px 40px;
+            text-align: center;
+            background: #000;
+            border-top: 1px solid #00ff00;
+            color: #666;
+            font-size: 0.85em;
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 12px; }
+            header { padding: 48px 16px 24px; }
+            header::before { top: 12px; left: 16px; }
+            h1 { font-size: 1.5em; }
+            .content { padding: 24px 16px; }
+            footer { padding: 16px; }
+        }
+
+        @media (hover: none) {
+            .copy-btn { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>[ARTICLE] 如何配置一个能够访问国外AI的网络环境</h1>
+            <div class="date">2026-10-19</div>
+        </header>
+        <main class="content">
+            <p>注册 <a href="https://PandaFan.sh">https://PandaFan.sh</a> （可考虑填写我的邀请ID，185780）</p>
+
+            <p>点击右上角的下载，按照自己平台下载所需的版本，因为我平时用的最多还是Linux的命令行，因此这里以Linux为例。</p>
+
+            <p>下载</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)" type="button">COPY</button>
+                <pre><code>curl -fL https://build.dlbun.com/panda-core/latest/pandacore-linux-amd64 -o pandacore &amp;&amp; chmod +x pandacore
+</code></pre>
+            </div>
+
+            <p>登录</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)" type="button">COPY</button>
+                <pre><code>./pandacore login
+</code></pre>
+            </div>
+
+            <p>启动服务</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)" type="button">COPY</button>
+                <pre><code>./pandacore start
+</code></pre>
+            </div>
+
+            <p>这里会显示一个TUI界面，里面有一个Mixed Proxy，用于配置环境变量</p>
+
+            <p><img alt="PandaCore 终端界面，Mixed proxy 地址为 127.0.0.1:10080，当前使用 rule 模式" decoding="async" height="2367" loading="lazy" src="images/img1.png" width="1788"/></p>
+
+            <p>我们测试下连通性</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)" type="button">COPY</button>
+                <pre><code>curl --proxy http://127.0.0.1:10080 https://ipinfo.io/ip
+</code></pre>
+            </div>
+
+            <p>这个时候，TUI页面里面会有一个INFO信息，例如</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)" type="button">COPY</button>
+                <pre><code>INFO [TCP] curl --&gt; ipinfo.io:443 match DOMAIN-SUFFIX(io) using XXX
+</code></pre>
+            </div>
+
+            <p>表明这个10080端口目前对应的就是用来访问AI的端口.</p>
+
+            <p>例如，你可以先试试谷歌能不能访问</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)" type="button">COPY</button>
+                <pre><code>https_proxy=http://127.0.0.1:10080 curl google.com
+</code></pre>
+            </div>
+
+            <p>后续启动AI的时候，可以同时设置 HTTP 和 SOCKS5 代理，例如启动 Codex：</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)" type="button">COPY</button>
+                <pre><code class="language-bash">http_proxy=http://127.0.0.1:10080 \
+https_proxy=http://127.0.0.1:10080 \
+all_proxy=socks5h://127.0.0.1:10080 \
+codex
+</code></pre>
+            </div>
+
+            <p>其中，<code>http_proxy</code> 和 <code>https_proxy</code> 分别配置 HTTP、HTTPS 请求使用的代理；<code>all_proxy</code> 为支持该变量的工具补充 SOCKS5 代理配置。以 <code>curl</code> 为例，协议专用的代理变量优先于 <code>all_proxy</code>，<code>socks5h</code> 表示由代理端解析目标域名，详见 <a href="https://curl.se/docs/manpage.html#ENVIRONMENT">curl 代理说明</a>。</p>
+
+            <p>这里用 <code>\</code> 换行，整段仍是一条命令，也可以合并成一行。环境变量和 <code>codex</code> 之间不要加分号，这样变量才会直接传给本次启动的进程及其子进程。</p>
+
+            <h2 id="为什么需要-tun-模式">为什么需要 TUN 模式</h2>
+
+            <p>前面的 <code>./pandacore start</code> 默认只启动本地代理。像 <code>curl --proxy</code> 这样的命令，是明确告诉程序把请求发送到 <code>127.0.0.1:10080</code>；如果使用代理环境变量，也需要程序本身支持读取这些变量。启动了 PandaCore，并不意味着电脑上的所有程序都会自动使用代理。</p>
+
+            <p>TUN 则是在系统中创建一张虚拟网卡，通过路由把流量交给 PandaCore 处理。这样，应用通常不需要单独设置 HTTP 或 SOCKS5 代理，也能让网络请求进入 PandaCore。它解决的是“怎样让应用的流量进入代理程序”的问题，尤其适合没有代理设置入口，或者不读取代理环境变量的软件。</p>
+
+            <p>可以根据实际使用场景选择：</p>
+
+            <ul><li><strong>只在终端运行支持代理的工具</strong>：例如前面的 <code>curl</code>，指定代理地址就能使用，一般不需要开启 TUN。</li><li><strong>软件没有代理设置，或者设置环境变量后仍有请求没有经过代理</strong>：可以考虑开启 TUN，让系统路由负责把流量交给 PandaCore。</li><li><strong>同时使用多个应用，或者一个工具会调用其他程序</strong>：如果逐个配置代理比较麻烦，TUN 可以减少这些单独配置，也能覆盖那些不读取代理设置的程序。</li></ul>
+
+            <p>需要区分的是，TUN 模式和“全局代理”不是一回事。TUN 决定流量如何进入 PandaCore；进入之后是直接连接，还是通过代理节点访问，仍然由当前模式和分流规则决定。比如截图中的 <code>rule</code> 模式，开启 TUN 后仍然会按规则分流。</p>
+
+            <p>Linux 下创建 TUN 虚拟网卡和配置路由需要相应的网络管理权限，通常通过 <code>sudo</code> 或 root 用户运行。先在当前 TUI 中按 <code>q</code> 停止已有实例，再启动 TUN 模式：</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)" type="button">COPY</button>
+                <pre><code class="language-bash">sudo ./pandacore start --tun
+</code></pre>
+            </div>
+
+            <p>如果当前已经是 root 用户，可以省略 <code>sudo</code>。权限不足时，可能会遇到下面的错误：</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)" type="button">COPY</button>
+                <pre><code>Error: [tun-stage=device] create desktop TUN device: Operation not permitted (os error 1)
+</code></pre>
+            </div>
+
+            <p>参考：<a href="https://www.pandafan.sh/download?os=Linux&amp;guideName=PandaCore">PandaCore Linux 使用说明</a>、<a href="https://docs.kernel.org/networking/tuntap.html">Linux TUN/TAP 文档</a>。</p>
+
+            <a href="../../../index.html" class="back-link">Return_To_Blog_Index</a>
+        </main>
+        <footer>
+            <p>© 2026 Geektastic! Terminal Blog | Powered by Pure HTML</p>
+        </footer>
+    </div>
+    <script>
+    function copyCode(btn) {
+        const code = btn.nextElementSibling.querySelector('code').innerText;
+        navigator.clipboard.writeText(code).then(() => {
+            btn.textContent = 'COPIED!';
+            btn.classList.add('copied');
+            setTimeout(() => {
+                btn.textContent = 'COPY';
+                btn.classList.remove('copied');
+            }, 2000);
+        });
+    }
+    </script>
+</body>
+</html>
