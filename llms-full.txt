@@ -25,7 +25,7 @@ Blog: http://xuzhougeng.com/
 ## AI for Science tools (by xuzhougeng)
 
 - Wisp Science — open-source, local-first desktop AI research workbench: https://github.com/xuzhougeng/wisp-science
-- CiteBox — AI literature manager and reading assistant: https://github.com/xuzhougeng/citebox
+- Wisp Study — local-first reference manager, reader, and AI literature library built with Rust + GPUI: https://github.com/xuzhougeng/WispStudy
 - WispTerm — AI-driven command-line terminal: https://github.com/xuzhougeng/wispterm
 
 ## Science communication
