@@ -1,3 +1,6 @@
+html {
+  scroll-behavior: smooth;
+}
 body {
   font-family: "Helvetica Neue", Arial, "Noto Sans SC", "Microsoft YaHei", sans-serif;
   margin: 0;
@@ -28,13 +31,13 @@ body {
   margin: 0;
   padding: 0;
 }
-.sidebar li {
-  margin-bottom: 16px;
+.sidebar .sidebar-nav li {
+  margin-bottom: 12px;
 }
-.sidebar li:last-child {
+.sidebar .sidebar-nav li:last-child {
   margin-bottom: 0;
 }
-.sidebar a {
+.sidebar .sidebar-nav a {
   display: block;
   font-weight: 600;
   color: #1f4fbf;
@@ -42,9 +45,35 @@ body {
   border-radius: 8px;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
-.sidebar a:hover {
+.sidebar .sidebar-nav a:hover {
   background-color: rgba(42, 122, 226, 0.1);
   color: #17408f;
+  text-decoration: none;
+}
+.sidebar-divider {
+  border: 0;
+  border-top: 1px solid #e8eef7;
+  margin: 14px 8px;
+}
+.sidebar-toc li {
+  margin-bottom: 4px;
+}
+.sidebar-toc li:last-child {
+  margin-bottom: 0;
+}
+.sidebar-toc a {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #55657d;
+  padding: 6px 12px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.sidebar-toc a:hover {
+  background-color: rgba(42, 122, 226, 0.08);
+  color: #1f4fbf;
+  text-decoration: none;
 }
 .header-top {
   display: flex;
@@ -192,6 +221,9 @@ body {
   color: #5a6a82;
 }
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .lang-switch::before,
   .export-toggle {
     transition: none;
@@ -217,16 +249,20 @@ body {
     position: static;
     padding: 12px;
   }
-  .sidebar ul {
+  .sidebar .sidebar-nav {
     display: flex;
     gap: 12px;
     justify-content: space-between;
   }
-  .sidebar li {
+  .sidebar .sidebar-nav li {
     margin-bottom: 0;
   }
-  .sidebar a {
+  .sidebar .sidebar-nav a {
     text-align: center;
+  }
+  .sidebar-divider,
+  .sidebar-toc {
+    display: none;
   }
   header {
     flex-direction: column;
@@ -371,44 +407,15 @@ footer {
   color: #666;
   text-align: center;
 }
-body.capturing .resume-tools,
-body.capturing footer img[alt="visitors"] {
+section {
+  scroll-margin-top: 24px;
+}
+body.capturing .resume-tools {
   display: none !important;
 }
 body.capturing .container {
   box-shadow: none;
   border-radius: 0;
-}
-.pdf-host {
-  position: fixed;
-  left: -12000px;
-  top: 0;
-  width: 760px;
-  background: #fff;
-  z-index: -1;
-}
-.pdf-host .container {
-  width: 760px !important;
-  max-width: 760px !important;
-  margin: 0;
-  padding: 28px 36px 40px;
-  box-shadow: none;
-  border-radius: 0;
-}
-.pdf-host header {
-  flex-direction: row !important;
-  align-items: flex-start !important;
-}
-.pdf-host .header-top {
-  display: block;
-  width: auto;
-}
-.pdf-host .header-top h1 {
-  width: auto;
-}
-.pdf-host .resume-tools,
-.pdf-host footer img[alt="visitors"] {
-  display: none !important;
 }
 @page {
   size: A4;
@@ -426,9 +433,6 @@ body.capturing .container {
   }
   .sidebar,
   .resume-tools {
-    display: none;
-  }
-  footer img[alt="visitors"] {
     display: none;
   }
   .container {
