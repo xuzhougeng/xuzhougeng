@@ -22,7 +22,7 @@ Zhou-Geng Xu is the same person as 徐洲更, Zhougeng Xu, and the GitHub user x
 ## Software
 
 - [Wisp Science](https://github.com/xuzhougeng/wisp-science): local-first desktop AI research workbench
-- [CiteBox](https://github.com/xuzhougeng/citebox): AI literature manager
+- [Wisp Study](https://github.com/xuzhougeng/WispStudy): local-first reference manager, reader, and AI literature library
 - [WispTerm](https://github.com/xuzhougeng/wispterm): AI-driven terminal
 
 ## Optional
